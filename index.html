@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#18232d" />
+  <meta name="description" content="SUNSET APEX — A high-speed original HTML5 arcade racing game featuring drift-to-turbo boosts, slipstream drafting, apex bonuses, 6 cars, 6 circuits, and full mobile touch support." />
+  <meta property="og:title" content="SUNSET APEX — Arcade Racing Game" />
+  <meta property="og:description" content="Drift corners to charge turbo, draft rivals for overdrive, clip apexes, and conquer 6 golden-hour circuits with 6 unique cars." />
+  <meta property="og:image" content="assets/sunset_apex_cover.jpg" />
+  <title>SUNSET APEX — HTML5 Arcade Racing</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Intro Brand Splash (uses provided CrazyGames HD animation) -->
+    <div id="intro-splash" class="intro-splash">
+      <video id="intro-video" src="assets/CrazyGames_LogoAnim_OnBlack_HD.mp4" autoplay muted playsinline preload="auto"></video>
+      <button id="btn-skip-intro" class="skip-btn" aria-label="Skip Intro">SKIP ▸</button>
+    </div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top-left">
+        <div class="hud-card pos-card">
+          <div class="pos-rank" id="hud-pos">1<span class="pos-suffix">ST</span></div>
+          <div class="pos-total" id="hud-total">/ 6</div>
+        </div>
+        <div class="hud-card lap-card">
+          <div class="hud-label">LAP</div>
+          <div class="hud-value" id="hud-lap">1 / 3</div>
+        </div>
+        <div class="hud-card time-card">
+          <div class="hud-label" id="hud-time-label">TIME</div>
+          <div class="hud-value mono" id="hud-time">00:00.00</div>
+          <div class="hud-sub mono" id="hud-best">BEST --:--.--</div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="160" height="126"></canvas>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-touch-toggle" class="icon-btn" title="Toggle Touch Controls" aria-label="Toggle Touch Controls">🎮</button>
+          <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-pause" class="icon-btn" title="Pause (Esc/P)" aria-label="Pause">⏸</button>
+        </div>
+      </div>
+
+      <!-- Ziggy Pit Radio Toast -->
+      <div id="ziggy-toast" class="ziggy-toast hidden">
+        <img id="ziggy-toast-img" src="assets/Ziggy_Main.png" alt="Ziggy Pit Crew" />
+        <div id="ziggy-toast-text" class="ziggy-toast-text">Lights out — go!</div>
+      </div>
+
+      <!-- Center Notifications (Countdown, Wrong Way, Apex Bonus, Lap) -->
+      <div id="countdown-overlay" class="countdown hidden">3</div>
+      <div id="center-banner" class="center-banner hidden">
+        <div id="banner-main" class="banner-main"></div>
+        <div id="banner-sub" class="banner-sub"></div>
+      </div>
+      <div id="wrong-way" class="wrong-way hidden">↺ WRONG WAY</div>
+
+      <!-- Bottom Status: Slipstream & Score / Speedometer -->
+      <div class="hud-bottom-left">
+        <div class="hud-card score-card" id="drift-card">
+          <div class="hud-label">APEX SCORE</div>
+          <div class="hud-value mono" id="hud-score">0</div>
+          <div class="status-chips">
+            <span id="chip-slipstream" class="chip hidden">SLIPSTREAM</span>
+            <span id="chip-drift" class="chip drift hidden">DRIFT</span>
+            <span id="chip-boost" class="chip boost hidden">TURBO</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div class="hud-card speed-card">
+          <div class="rpm-bar-wrap">
+            <div class="rpm-bar" id="hud-rpm-bar"></div>
+          </div>
+          <div class="speed-row">
+            <div class="gear-badge" id="hud-gear">1</div>
+            <div class="speed-readout">
+              <span class="speed-num mono" id="hud-speed">0</span>
+              <span class="speed-unit">KM/H</span>
+            </div>
+          </div>
+          <div class="nitro-wrap">
+            <div class="nitro-label">
+              <span>OVERDRIVE</span>
+              <span class="mono" id="hud-nitro-pct">0%</span>
+            </div>
+            <div class="nitro-track">
+              <div class="nitro-fill" id="hud-nitro-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Touch Mobile Controls -->
+      <div id="touch-controls" class="touch-controls">
+        <div class="touch-group left">
+          <div id="t-steer-pad" class="steer-pad" aria-label="Steering Pad">
+            <div id="t-left" class="steer-half left">◀</div>
+            <div id="t-right" class="steer-half right">▶</div>
+          </div>
+        </div>
+        <div class="touch-group right">
+          <div class="touch-sub-row">
+            <button id="t-drift" class="touch-btn small" aria-label="Drift">DRIFT</button>
+            <button id="t-nitro" class="touch-btn small accent" aria-label="Overdrive">BOOST</button>
+          </div>
+          <div class="touch-main-row">
+            <button id="t-brake" class="touch-btn brake" aria-label="Brake">BRK</button>
+            <button id="t-gas" class="touch-btn gas" aria-label="Accelerate">GAS</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title / Garage Overlay -->
+    <div id="menu-overlay" class="overlay hidden">
+      <div class="menu-shell">
+        <header class="brand-header">
+          <div class="brand-topbar">
+            <img src="assets/CrazyGames_Logo_Horizontal_White.png" alt="CrazyGames" class="cg-logo" />
+            <div class="topbar-actions">
+              <button id="btn-rules" class="text-btn accent-outline">? HOW TO PLAY</button>
+              <button id="menu-mute-btn" class="text-btn">SOUND: ON</button>
+            </div>
+          </div>
+
+          <div class="hero-strip">
+            <div class="hero-cover-wrap">
+              <img src="assets/sunset_apex_cover.jpg" alt="SUNSET APEX Cover Art" class="hero-cover" onerror="this.parentElement.classList.add('hidden')" />
+            </div>
+            <div class="hero-copy">
+              <div class="brand-eyebrow">ORIGINAL ARCADE MOTORSPORT</div>
+              <h1 class="brand-title">SUNSET <span>APEX</span></h1>
+              <p class="brand-tagline">
+                Master 6 scenic circuits across 6 tuned racers! Drift tight hairpins to charge 3-tier turbo boosts,
+                draft rivals in their slipstream to fill Overdrive, and clip glowing corner apexes for massive bonuses.
+              </p>
+              <div class="ziggy-callout">
+                <img src="assets/Ziggy_Main.png" alt="Ziggy mascot" class="ziggy-mini" />
+                <span><strong>Ziggy says:</strong> Pick your ride &amp; track below — tap <em>How to Play</em> for pro drift tips!</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="menu-grid">
+          <!-- Mode & Track Selection -->
+          <section class="panel">
+            <div class="panel-head">
+              <h2>CIRCUITS <span class="count-pill" id="track-count">6</span></h2>
+              <div class="segmented" id="mode-toggle">
+                <button data-mode="race" class="seg-btn active">GRAND PRIX</button>
+                <button data-mode="timetrial" class="seg-btn">TIME TRIAL</button>
+              </div>
+            </div>
+            <div class="track-list" id="track-list"></div>
+          </section>
+
+          <!-- Car Selection -->
+          <section class="panel">
+            <div class="panel-head">
+              <h2>GARAGE <span class="count-pill" id="car-count">6</span></h2>
+              <span class="panel-hint">Each car has unique perks</span>
+            </div>
+            <div class="car-list" id="car-list"></div>
+          </section>
+        </div>
+
+        <footer class="menu-footer">
+          <div class="controls-legend">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows Drive</span>
+            <span><kbd>SPACE</kbd> Drift Turbo</span>
+            <span><kbd>SHIFT</kbd> / <kbd>E</kbd> Overdrive</span>
+            <span><kbd>R</kbd> Restart</span>
+          </div>
+          <button id="btn-start" class="btn-primary">START RACE</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Rules / How to Play / About Modal -->
+    <div id="rules-overlay" class="overlay modal hidden">
+      <div class="modal-card rules-card">
+        <div class="rules-header">
+          <img src="assets/Ziggy_Curious_2.png" alt="Ziggy Curious" class="ziggy-rules" />
+          <div>
+            <div class="brand-eyebrow">RACE GUIDE &amp; DESCRIPTION</div>
+            <h2 class="modal-title" style="margin-bottom:4px;">HOW TO PLAY</h2>
+            <p class="rules-desc">
+              <strong>SUNSET APEX</strong> is a fast, responsive top-down arcade racer set across 6 handcrafted daylight &amp; twilight circuits.
+              Race 5 AI rivals in a 3-lap <strong>Grand Prix</strong> or chase your own ghost replay in <strong>Time Trial</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="rules-grid">
+          <div class="rule-box">
+            <h3>1. DRIFT-TO-TURBO</h3>
+            <p>Hold <kbd>SPACE</kbd> (or <strong>DRIFT</strong>) while steering into a corner to kick out the rear and charge the arc behind your car:</p>
+            <ul>
+              <li><span class="tier-dot t1"></span> <strong>Tier 1 (Amber):</strong> Mini-Turbo</li>
+              <li><span class="tier-dot t2"></span> <strong>Tier 2 (Coral):</strong> Super-Turbo</li>
+              <li><span class="tier-dot t3"></span> <strong>Tier 3 (Cyan):</strong> Ultra-Turbo</li>
+            </ul>
+            <p>Release Drift to fire the burst!</p>
+          </div>
+
+          <div class="rule-box">
+            <h3>2. SLIPSTREAM &amp; OVERDRIVE</h3>
+            <p>Tuck directly behind a rival car inside their glowing wind ribbons to pull ahead faster and charge your <strong>Overdrive</strong> meter.</p>
+            <p>Press <kbd>SHIFT</kbd> / <kbd>E</kbd> (or <strong>BOOST</strong>) anytime to unleash high-speed nitro flames.</p>
+          </div>
+
+          <div class="rule-box">
+            <h3>3. APEX HIT BONUS</h3>
+            <p>Every sharp corner has a glowing inner chevron marker. Clipping through it while drifting awards <strong>PERFECT APEX! +350</strong>, extra Overdrive, and exit speed.</p>
+          </div>
+
+          <div class="rule-box">
+            <h3>4. RULES &amp; FAIR PLAY</h3>
+            <ul>
+              <li>Complete <strong>3 full laps</strong> crossing the halfway checkpoint on each lap.</li>
+              <li>Gravel &amp; sand shoulders slow you down — unless driving the <strong>STRATOS S</strong> rally car!</li>
+              <li>Guardrails keep you on track, but heavy hits scrub speed and spark.</li>
+              <li>Best laps, race records, and <strong>Time Trial Ghosts</strong> save automatically on your device.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="rules-controls-bar">
+          <div><strong>Keyboard:</strong> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows &bull; <kbd>SPACE</kbd> Drift &bull; <kbd>SHIFT</kbd>/<kbd>E</kbd> Boost &bull; <kbd>R</kbd> Restart &bull; <kbd>P</kbd>/<kbd>Esc</kbd> Pause &bull; <kbd>M</kbd> Mute</div>
+          <div><strong>Mobile / Touch:</strong> Slide thumb across the Left <strong>◀ ▶</strong> steering pad &amp; tap <strong>GAS / BRK / DRIFT / BOOST</strong> (multi-touch supported!). Toggle pad with the <strong>🎮</strong> icon.</div>
+        </div>
+
+        <div class="modal-buttons row">
+          <button id="btn-close-rules" class="btn-primary">GOT IT — LET'S RACE!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay modal hidden">
+      <div class="modal-card">
+        <img src="assets/Ziggy_Main.png" alt="Ziggy" class="ziggy-modal" />
+        <div class="brand-eyebrow">RACE PAUSED</div>
+        <h2 class="modal-title" id="pause-track-name">SOLIS COAST</h2>
+        <div class="modal-buttons">
+          <button id="btn-resume" class="btn-primary">RESUME</button>
+          <button id="btn-restart" class="btn-secondary">RESTART RACE</button>
+          <button id="btn-pause-rules" class="btn-secondary">HOW TO PLAY &amp; RULES</button>
+          <button id="btn-quit" class="btn-ghost">EXIT TO GARAGE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finish Results Overlay -->
+    <div id="finish-overlay" class="overlay modal hidden">
+      <div class="modal-card finish-card">
+        <div class="finish-top">
+          <img id="finish-ziggy" src="assets/Ziggy_Happy_2.png" alt="Ziggy Reaction" class="ziggy-finish" />
+          <div>
+            <div class="finish-badge" id="finish-medal">GOLD</div>
+            <h2 class="finish-headline" id="finish-title">1ST PLACE</h2>
+            <div class="finish-sub" id="finish-track">SOLIS COAST — GRAND PRIX</div>
+            <div id="finish-quote" class="finish-quote">Clean lines and blazing drifts!</div>
+            <div class="record-pill hidden" id="finish-record">★ NEW TRACK RECORD</div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">TOTAL TIME</div>
+            <div class="stat-value mono" id="res-total-time">--:--.--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">BEST LAP</div>
+            <div class="stat-value mono" id="res-best-lap">--:--.--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">APEX SCORE</div>
+            <div class="stat-value mono" id="res-score">0</div>
+          </div>
+        </div>
+
+        <div class="standings-list" id="res-standings"></div>
+
+        <div class="modal-buttons row">
+          <button id="btn-finish-retry" class="btn-secondary">RACE AGAIN</button>
+          <button id="btn-finish-next" class="btn-primary">NEXT CIRCUIT</button>
+          <button id="btn-finish-menu" class="btn-ghost">GARAGE</button>
+        </div>
+        <img src="assets/CrazyGames_Logo_Horizontal_White.png" alt="CrazyGames" class="cg-logo-small" />
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/tracks.js"></script>
+  <script src="js/cars.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
